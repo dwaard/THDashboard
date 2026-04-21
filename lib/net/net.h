@@ -1,7 +1,11 @@
+#ifndef NET_H
+#define NET_H
 /**
  * net.h - A header file to include the appropriate WiFi library based on the platform.
  * It also defines a helper function to convert WiFi status codes to human-readable strings.
  */
+#include "Logger.h"
+
 #if defined(ARDUINO_ARCH_ESP8266)
 #include <ESP8266WiFi.h>
 #elif defined(ARDUINO_ARCH_AVR)
@@ -18,27 +22,50 @@ const char *wl_status_to_string(wl_status_t status)
 {
   switch (status)
   {
-  case WL_NO_SHIELD:
-    return "WL_NO_SHIELD";
-  case WL_IDLE_STATUS:
-    return "WL_IDLE_STATUS";
-  case WL_NO_SSID_AVAIL:
-    return "WL_NO_SSID_AVAIL";
-  case WL_SCAN_COMPLETED:
-    return "WL_SCAN_COMPLETED";
-  case WL_CONNECTED:
-    return "WL_CONNECTED";
-  case WL_CONNECT_FAILED:
-    return "WL_CONNECT_FAILED";
-  case WL_CONNECTION_LOST:
-    return "WL_CONNECTION_LOST";
-  case WL_WRONG_PASSWORD:
-    return "WL_WRONG_PASSWORD";
-  case WL_DISCONNECTED:
-    return "WL_DISCONNECTED";
+  case WL_NO_SHIELD      : return "No shield";
+  case WL_IDLE_STATUS    : return "Idle";
+  case WL_NO_SSID_AVAIL  : return "No SSID available";
+  case WL_SCAN_COMPLETED : return "Scan completed";
+  case WL_CONNECTED      : return "Connected";
+  case WL_CONNECT_FAILED : return "Connection failed";
+  case WL_CONNECTION_LOST: return "Connection lost";
+  case WL_WRONG_PASSWORD : return "Wrong password";
+  case WL_DISCONNECTED   : return "Disconnected";
   }
   // Create a static buffer to hold the status value
   static char buffer[32];
   snprintf(buffer, sizeof(buffer), "UNKNOWN STATUS: %d", status);
   return buffer;
 }
+
+/**
+ * @brief (Re)connects to the WiFi network using the provided SSID and password.
+ */
+void connectWifi(const char *ssid, const char *passphrase) {
+  if (WiFi.status() == WL_CONNECTED) {
+    return;
+  }
+  // check for the WiFi module:
+  while (WiFi.status() == WL_NO_SHIELD) {
+    // don't continue
+    Log.critical("No WiFi module! System HALT");
+    delay(1000);
+  }
+  // Connect or reconnect to WiFi
+  bool wifiInitialized = !(WiFi.status() == WL_IDLE_STATUS || WiFi.SSID() != ssid);
+  if (!wifiInitialized) {
+    Log.info("Initializing Wifi. SSID: " + String(ssid));
+    WiFi.mode(WIFI_STA);
+  } else {
+    Log.debug("WiFi not connected. Attempting to reconnect...");
+  }
+  WiFi.begin(ssid, passphrase);  // Connect to WPA/WPA2 network. Change this line if using open or WEP network
+  delay(1000); // Wait for the wifi module to initialize and attempt connection
+  while(WiFi.status() != WL_CONNECTED) {
+    Log.warning("Awaiting WiFi connection. Status: " + String(wl_status_to_string(WiFi.status())));
+    delay(500);
+  }
+  Log.info("WiFi connection successful. IP address: " + WiFi.localIP().toString());
+}
+
+#endif // NET_H
